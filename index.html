@@ -117,7 +117,9 @@
 </div>
 <script>
 (function(){
-var KEY='collect.v1',st=load(),cur=null,mode='due',openSub=null,delId=null,editId=null,lastSave=null,per='all',pf='',pt='';
+var KEY='collect.v1',st=load(),cur=null,mode='due',openSub=null,delId=null,editId=null,lastSave=null,per='month',pf='',pt='';
+try{var pv=JSON.parse(localStorage.getItem('collect.per')||'null');if(pv&&pv.per){per=pv.per;pf=pv.pf||'';pt=pv.pt||''}}catch(e){}
+function savePer(){try{localStorage.setItem('collect.per',JSON.stringify({per:per,pf:pf,pt:pt}))}catch(e){}}
 function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.groups)&&Array.isArray(s.entries))return s}catch(e){}return{groups:[{id:'g1',name:'BKR'}],entries:[]}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){toast('Could not save on this phone')}if(typeof bakInfo==='function')try{bakInfo()}catch(e){}}
 function $(i){return document.getElementById(i)}
@@ -185,12 +187,17 @@ function render(){
     var open=openSub===p.name,run=p.own?p.base:0,h='<div class="sub"><div class="row" data-o="'+esc(p.name)+'" style="cursor:pointer"><div><b>'+esc(p.name)+'</b><div class="mute">told '+fmt(p.due)+' · received '+fmt(p.rec)+'</div></div><div class="big '+(Math.abs(p.bal)>0.004?'pos':'zero')+'" style="font-size:20px;text-align:right">'+fmt(p.bal)+(p.bal<-0.004?'<div class="mute" style="font-size:12px;font-weight:400">collected more than told</div>':'')+'</div></div>';
     if(open){
       h+='<table><tr><th>Date</th><th>What</th><th class="n">Amount</th><th class="n">Balance</th><th></th></tr>';
-      if(p.own)h+='<tr><td>'+fd(g.totalDate||'')+'</td><td>Opening (own part)</td><td class="n">'+fmt(p.base)+'</td><td class="n">'+fmt(p.base)+'</td><td></td></tr>';
+      var rg0=perRange(),pf0=rg0[0],pt0=rg0[1],bfDone=false,nShown=0;
+      function bf(v){if(pf0&&!bfDone){bfDone=true;h+='<tr style="background:#f7ecd2"><td>'+fd(pf0)+'</td><td><b>Brought forward</b></td><td class="n"></td><td class="n">'+fmt(v)+'</td><td></td></tr>'}}
+      if(p.own){if(pf0&&(g.totalDate||'')<pf0){}else{nShown++;h+='<tr><td>'+fd(g.totalDate||'')+'</td><td>Opening (own part)</td><td class="n">'+fmt(p.base)+'</td><td class="n">'+fmt(p.base)+'</td><td></td></tr>'}}
       p.list.forEach(function(e){run=r2(run+(e.t==='rec'?-e.amt:e.amt));
+        if(pf0&&e.date<pf0)return;if(pt0&&e.date>pt0)return;
+        bf(r2(run-(e.t==='rec'?-e.amt:e.amt)));nShown++;
         var ed=editId===e.id;
         h+='<tr><td>'+fd(e.date)+'</td><td>'+(e.t==='due'?'To collect':e.t==='more'?'Took more':'Received')+(ed?'<input type="text" data-ei="'+e.id+'" value="'+esc(e.note||'')+'" placeholder="Narration" style="width:100%;margin-top:4px">':(e.note?'<div class="mute">'+esc(e.note)+'</div>':''))+(e.t==='due'&&tot>0&&!p.own?'<div class="mute">'+(e.add?'Counted as added later':'Counted in starting balance')+' · <button class="lnk" data-ad="'+e.id+'">'+(e.add?'count as starting':'count as added later')+'</button></div>':'')+'</td><td class="n" style="color:var(--'+(e.t==='rec'?'ok':'warn')+')">'+(e.t==='rec'?'−':'+')+fmt(e.amt)+'</td><td class="n">'+fmt(run)+'</td><td style="white-space:nowrap">'+(ed?'<button class="lnk" data-es="'+e.id+'">save</button><button class="lnk d" data-ec="1">cancel</button>':'<button class="lnk" data-en="'+e.id+'" aria-label="Edit narration">edit</button><button class="lnk d" data-d="'+e.id+'">'+(delId===e.id?'sure?':'✕')+'</button>')+'</td></tr>'});
+      if(!nShown){bf(run);h+='<tr><td colspan="5" class="mute">No entries in this period.</td></tr>'}
       function pc(k,l){return'<button class="chip'+(per===k?' on':'')+'" data-per="'+k+'">'+l+'</button>'}
-      h+='</table><div class="mute" style="margin-top:10px">Statement picture — period</div><div class="chips" style="margin:4px 0">'+pc('all','All')+pc('month','This month')+pc('last','Last month')+pc('30','Last 30 days')+pc('custom','Custom')+'</div>';
+      h+='</table><div class="mute" style="margin-top:10px">Show period (this list and the picture)</div><div class="chips" style="margin:4px 0">'+pc('all','All')+pc('month','This month')+pc('last','Last month')+pc('30','Last 30 days')+pc('custom','Custom')+'</div>';
       if(per==='custom')h+='<div class="two" style="margin:4px 0"><div><div class="mute">From</div><input type="date" id="pf" value="'+esc(pf)+'"></div><div><div class="mute">To</div><input type="date" id="pt" value="'+esc(pt)+'"></div></div>';
       h+='<div style="margin-top:8px"><button class="btn sm" data-st="'+esc(p.name)+'">Share statement image</button> <span class="mute">'+esc(perLabel(perRange()))+'</span></div>';
       if(!p.own)h+='<div style="margin-top:10px"><button class="chip" data-rn="'+esc(p.name)+'">Rename this person</button></div>';
@@ -222,9 +229,9 @@ $('tDue').onclick=function(){if(mode==='more')$('name').value='';mode='due';rend
 $('name').oninput=function(){this.value=this.value.toUpperCase();render()};
 $('nameChips').onclick=function(e){var n=e.target.getAttribute&&e.target.getAttribute('data-n');if(n){$('name').value=n;render();$('amt').focus()}};
 $('subs').onkeydown=function(e){if(e.target.getAttribute&&e.target.getAttribute('data-ei')!==null&&e.key==='Enter'){var b=document.querySelector('#subs [data-es]');if(b)b.click()}};
-$('subs').onchange=function(e){var t=e.target;if(t.id==='pf'){pf=t.value;render()}else if(t.id==='pt'){pt=t.value;render()}};
+$('subs').onchange=function(e){var t=e.target;if(t.id==='pf'){pf=t.value;savePer();render()}else if(t.id==='pt'){pt=t.value;savePer();render()}};
 $('subs').onclick=function(e){
-  var pk=e.target.getAttribute&&e.target.getAttribute('data-per');if(pk){per=pk;render();return}
+  var pk=e.target.getAttribute&&e.target.getAttribute('data-per');if(pk){per=pk;savePer();render();return}
   var en=e.target.getAttribute&&e.target.getAttribute('data-en');
   if(en){editId=en;delId=null;render();var ii=document.querySelector('#subs [data-ei]');if(ii){ii.focus();ii.setSelectionRange(ii.value.length,ii.value.length)}return}
   var es=e.target.getAttribute&&e.target.getAttribute('data-es');
@@ -419,20 +426,27 @@ function stmtRows(p,from,to){
 }
 function stmtCanvases(p){
   var rg=perRange(),sr=stmtRows(p,rg[0],rg[1]),rows=sr.rows,W=900,rowH=44,PER=30,FONT='system-ui,Arial,sans-serif',GREY='#6b7280',RED='#c0392b',GRN='#1e8e4e',pages=[],i;
-  for(i=0;i<rows.length;i+=PER)pages.push(rows.slice(i,i+PER));if(!pages.length)pages=[[]];
+  var mg=document.createElement('canvas').getContext('2d');mg.font='21px '+FONT;
+  function wrapT(t,mw){t=String(t==null?'':t);var ws=t.split(/\s+/).filter(Boolean),ls=[],cu='';if(!ws.length)return[''];
+    ws.forEach(function(w){var tt=cu?cu+' '+w:w;if(mg.measureText(tt).width<=mw){cu=tt;return}if(cu){ls.push(cu);cu=''}
+      while(mg.measureText(w).width>mw&&w.length>1){var k=w.length-1;while(k>1&&mg.measureText(w.slice(0,k)).width>mw)k--;ls.push(w.slice(0,k));w=w.slice(k)}cu=w});
+    if(cu)ls.push(cu);return ls}
+  var cq=[],chh=0;
+  rows.forEach(function(r,gi){var ls=wrapT(r.n,300),h=rowH+(ls.length-1)*24;if(cq.length&&chh+h>PER*rowH){pages.push(cq);cq=[];chh=0}cq.push({r:r,ls:ls,h:h,gi:gi});chh+=h});
+  if(cq.length)pages.push(cq);if(!pages.length)pages=[[]];
   var bal=sr.bal,np=pages.length,out=[];
   function fit(g,t,mw){t=String(t==null?'':t);if(g.measureText(t).width<=mw)return t;while(t.length>1&&g.measureText(t+'…').width>mw)t=t.slice(0,-1);return t+'…'}
   var td=new Date(),stamp=fd(today())+' '+(td.getHours()<10?'0':'')+td.getHours()+':'+(td.getMinutes()<10?'0':'')+td.getMinutes();
   pages.forEach(function(pr,pi){
     var first=pi===0,last=pi===np-1,headH=first?230:100,footH=last?150:50;
-    var c=document.createElement('canvas');c.width=W;c.height=headH+40+(first&&sr.from?rowH:0)+pr.length*rowH+footH;
+    var c=document.createElement('canvas');c.width=W;c.height=headH+40+(first&&sr.from?rowH:0)+pr.reduce(function(a,q){return a+q.h},0)+footH;
     var g=c.getContext('2d');
     function T(t,x,y,o){o=o||{};g.font=(o.b?'bold ':'')+(o.sz||21)+'px '+FONT;g.fillStyle=o.c||'#1b1f24';g.textAlign=o.a||'left';g.textBaseline='middle';g.fillText(t,x,y)}
     g.fillStyle='#fff';g.fillRect(0,0,W,c.height);
     g.fillStyle='#1f6b46';g.fillRect(0,0,W,first?96:70);
     T(st.biz||'Account statement',28,first?48:35,{b:1,sz:32,c:'#fff'});
     if(first){
-      T('STATEMENT OF ACCOUNT',28,128,{sz:18,c:GREY});T(p.name,28,168,{b:1,sz:36});T('Period: '+perLabel(rg),28,206,{sz:18,c:GREY});T('As of: '+stamp,W-28,128,{a:'right',sz:20,c:GREY});
+      T('STATEMENT OF ACCOUNT',28,128,{sz:18,c:GREY});var tsz=36;g.font='bold 36px '+FONT;while(tsz>20&&g.measureText(p.name).width*tsz/36>W-28-330-28-16-28)tsz-=2;T(p.name,28,168,{b:1,sz:tsz});T('Period: '+perLabel(rg),28,206,{sz:18,c:GREY});T('As of: '+stamp,W-28,128,{a:'right',sz:20,c:GREY});
       g.fillStyle='#f4f5f7';g.fillRect(W-28-330,148,330,64);g.strokeStyle='#e2e5ea';g.strokeRect(W-28-330+.5,148.5,329,63);
       T('BALANCE DUE',W-28-314,166,{sz:15,c:GREY});T(fmt(bal),W-28-16,194,{a:'right',b:1,sz:30,c:bal>0.004?RED:GRN});
     }else T(p.name+' — statement continued',28,92,{b:1,sz:22});
@@ -440,12 +454,12 @@ function stmtCanvases(p){
     T('Date',28,y0+20,{b:1,sz:18,c:GREY});T('Details',190,y0+20,{b:1,sz:18,c:GREY});T('DUE',590,y0+20,{b:1,sz:18,c:GREY,a:'right'});T('PAID',735,y0+20,{b:1,sz:18,c:GREY,a:'right'});T('Balance',W-28,y0+20,{b:1,sz:18,c:GREY,a:'right'});
     var y=y0+40;
     if(first&&sr.from){g.fillStyle='#f7ecd2';g.fillRect(0,y,W,rowH);T(fd(sr.from),28,y+22,{sz:18,c:GREY});T('Brought forward',190,y+22,{b:1,sz:21});T(fmt(sr.open),W-28,y+22,{a:'right',b:1});y+=rowH}
-    pr.forEach(function(r,ix){
-      var gi=pi*PER+ix;if(gi%2===0){g.fillStyle='#eef7f1';g.fillRect(0,y,W,rowH)}
-      g.strokeStyle='#e2e5ea';g.beginPath();g.moveTo(0,y+rowH-.5);g.lineTo(W,y+rowH-.5);g.stroke();
-      T(r.d?fd(r.d):'',28,y+22,{sz:18,c:GREY});g.font='21px '+FONT;T(fit(g,r.n,330),190,y+22);
+    pr.forEach(function(q){
+      var r=q.r,gi=q.gi,rh=q.h;if(gi%2===0){g.fillStyle='#eef7f1';g.fillRect(0,y,W,rh)}
+      g.strokeStyle='#e2e5ea';g.beginPath();g.moveTo(0,y+rh-.5);g.lineTo(W,y+rh-.5);g.stroke();
+      T(r.d?fd(r.d):'',28,y+22,{sz:18,c:GREY});g.font='21px '+FONT;q.ls.forEach(function(tx,li){T(tx,190,y+22+li*24)});
       if(r.o)T(fmt(r.o),590,y+22,{a:'right',c:RED});if(r.i)T(fmt(r.i),735,y+22,{a:'right',c:GRN});
-      T(fmt(r.b),W-28,y+22,{a:'right'});y+=rowH;
+      T(fmt(r.b),W-28,y+22,{a:'right'});y+=rh;
     });
     if(!rows.length){T('No entries in this period.',190,y+24,{c:GREY});y+=rowH}
     if(last){
