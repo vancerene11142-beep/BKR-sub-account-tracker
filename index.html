@@ -66,7 +66,7 @@
     <input id="name" type="text" placeholder="NAME OF THE PERSON WHO OWES" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase">
     <div class="chips" id="nameChips"></div>
     <div class="two" style="margin-top:6px"><input id="amt" type="text" inputmode="decimal" placeholder="Amount"><input id="date" type="date"></div>
-    <input id="note" type="text" placeholder="Note (optional)" style="margin-top:8px">
+    <input id="note" type="text" placeholder="Note (optional) · type 600 * 75.50 to fill the amount" style="margin-top:8px">
     <div id="msg"></div>
     <div style="margin-top:10px"><button class="btn" id="save">Save</button></div>
     <div id="after"></div>
@@ -369,6 +369,13 @@ $('impRev').onclick=function(e){
 };
 
 $('hideZero').onchange=render;
+var autoAmt=null;
+function dealAmt(t){var m=String(t).match(/(\d[\d,]*(?:\.\d+)?)\s*[*x×]\s*(\d[\d,]*(?:\.\d+)?)/i);return m?r2(num(m[1])*num(m[2])):0}
+function dealFill(){var d=dealAmt($('note').value),a=$('amt');
+  if(d>0&&(!a.value.trim()||a.value===autoAmt)){a.value=autoAmt=String(d);$('amt').classList.add('auto')}
+  else if(!d&&a.value===autoAmt){a.value='';autoAmt=null}}
+$('note').addEventListener('input',dealFill);
+$('amt').addEventListener('input',function(){if(this.value!==autoAmt)autoAmt=null});
 var warned=null;
 $('save').onclick=function(){
   var name=$('name').value.trim().toUpperCase(),amt=r2(num($('amt').value)),date=$('date').value||today(),note=$('note').value.trim();
