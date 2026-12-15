@@ -54,9 +54,10 @@
 
 
 
-  <div class="card" id="bookCard"><h2 id="bookTitle" style="margin-bottom:2px">Ledger</h2>
-    <div class="mute" id="bookSum"></div>
-    <div id="book"></div><div id="bookPer"></div></div>
+  <div class="card" id="bookCard"><div class="row" id="bookHead" style="cursor:pointer"><h2 id="bookTitle" style="margin:0">Ledger</h2><button class="lnk" id="bookFold" aria-label="Fold or unfold the ledger" style="font-size:15px"></button></div>
+    <div id="bookPer"></div>
+    <div class="mute" id="bookSum" style="margin-top:6px"></div>
+    <div id="book"></div></div>
 
   <div class="card" id="impCard">
     <h2>Bring entries from the main app</h2>
@@ -125,6 +126,7 @@
 </div>
 <script>
 (function(){
+var bookOpen=true;try{bookOpen=localStorage.getItem('collect.book')!=='0'}catch(e){}
 var KEY='collect.v1',st=load(),cur=null,mode='due',openSub=null,delId=null,editId=null,lastSave=null,per='month',pf='',pt='';
 try{var pv=JSON.parse(localStorage.getItem('collect.per')||'null');if(pv&&pv.per){per=pv.per;pf=pv.pf||'';pt=pv.pt||''}}catch(e){}
 function savePer(){try{localStorage.setItem('collect.per',JSON.stringify({per:per,pf:pf,pt:pt}))}catch(e){}}
@@ -201,10 +203,11 @@ function render(){
       h+='<tr><td style="white-space:nowrap">'+fs(r.d)+'</td><td><b>'+esc(r.n)+'</b><div class="mute">'+esc(r.s)+'</div></td><td class="n" style="color:'+(r.g?'var(--soft)':'var(--warn)')+'">'+(r.o?fz(r.o):'')+'</td><td class="n" style="color:var(--ok)">'+(r.i?fz(r.i):'')+'</td><td class="n"><b>'+fz(r.b)+'</b></td></tr>'});
     if(n){var lastB=0;all.forEach(function(r){if(!(pt1&&r.d>pt1))lastB=r.b});h+='<tr style="background:#eef0ea"><td></td><td><b>Balance to collect</b></td><td></td><td></td><td class="n"><b>'+fz(lastB)+'</b></td></tr>'}
     $('bookTitle').textContent=g.name+' · ledger (all movements)';
+    $('bookFold').textContent=bookOpen?'▼ fold':'▶ open';$('book').hidden=!bookOpen;$('bookPer').hidden=!bookOpen;
     var addT=0,recT=0,baseT=tot>0?tot:0;ents().forEach(function(e){if(e.t==='rec')recT+=e.amt;else if(tot>0?(e.sub===g.name||e.add):true)addT+=e.amt});
     $('bookSum').innerHTML=all.length?'Opening <b>'+fz(baseT)+'</b> + added <b>'+fz(r2(addT))+'</b> − received <b>'+fz(r2(recT))+'</b> = still to collect <b>'+fz(r2(baseT+addT-recT))+'</b>':'';
     function pc2(k,l){return'<button class="chip'+(per===k?' on':'')+'" data-per="'+k+'">'+l+'</button>'}
-    $('bookPer').innerHTML='<div class="chips" style="margin:8px 0 4px">'+pc2('all','All')+pc2('month','This month')+pc2('last','Last month')+pc2('30','Last 30 days')+pc2('custom','Custom')+'</div>'+(per==='custom'?'<div class="two"><div><div class="mute">From</div><input type="date" id="pfb" value="'+esc(pf)+'"></div><div><div class="mute">To</div><input type="date" id="ptb" value="'+esc(pt)+'"></div></div>':'')+'<div class="mute" style="margin-top:4px">'+esc(perLabel(rg))+'</div>';
+    $('bookPer').innerHTML='<div class="chips" style="margin:6px 0 4px">'+pc2('all','All')+pc2('month','This month')+pc2('last','Last month')+pc2('30','Last 30 days')+pc2('custom','Custom')+'</div>'+(per==='custom'?'<div class="two"><div><div class="mute">From</div><input type="date" id="pfb" value="'+esc(pf)+'"></div><div><div class="mute">To</div><input type="date" id="ptb" value="'+esc(pt)+'"></div></div>':'')+'<div class="mute" style="margin-top:4px">'+esc(perLabel(rg))+'</div>';
     $('book').innerHTML=all.length?'<table class="bk"><tr><th>Date</th><th>Particulars</th><th class="n">Collect</th><th class="n">Received</th><th class="n">Balance</th></tr>'+h+(n?'':'<tr><td colspan="5" class="mute">No entries in this period.</td></tr>')+'</table>':'<div class="mute">Nothing yet.</div>';
   })();
   var names=ps.map(function(p){return p.name});
@@ -260,6 +263,7 @@ $('tDue').onclick=function(){if(mode==='more')$('name').value='';mode='due';rend
 $('name').oninput=function(){this.value=this.value.toUpperCase();render()};
 $('nameChips').onclick=function(e){var n=e.target.getAttribute&&e.target.getAttribute('data-n');if(n){$('name').value=n;render();$('amt').focus()}};
 $('subs').onkeydown=function(e){if(e.target.getAttribute&&e.target.getAttribute('data-ei')!==null&&e.key==='Enter'){var b=document.querySelector('#subs [data-es]');if(b)b.click()}};
+$('bookHead').onclick=function(){bookOpen=!bookOpen;try{localStorage.setItem('collect.book',bookOpen?'1':'0')}catch(e){}render()};
 $('bookCard').onclick=function(e){var pk=e.target.getAttribute&&e.target.getAttribute('data-per');if(pk){per=pk;savePer();render()}};
 $('bookCard').onchange=function(e){var t=e.target;if(t.id==='pfb'){pf=t.value;savePer();render()}else if(t.id==='ptb'){pt=t.value;savePer();render()}};
 $('subs').onchange=function(e){var t=e.target;if(t.id==='pf'){pf=t.value;savePer();render()}else if(t.id==='pt'){pt=t.value;savePer();render()}};
