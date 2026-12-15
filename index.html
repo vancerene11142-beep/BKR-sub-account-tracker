@@ -52,9 +52,11 @@
 
   <div class="card" id="sumCard"></div>
 
-  <details class="card" id="bookCard"><summary style="font-weight:700;font-size:17px">Cash book · every movement</summary>
-    <div class="mute" style="margin-top:6px">All entries of this customer in date order, like the manual book. Balance = what is still to collect from him.</div>
-    <div id="book"></div></details>
+
+
+  <div class="card" id="bookCard"><h2 id="bookTitle" style="margin-bottom:2px">Ledger</h2>
+    <div class="mute" id="bookSum"></div>
+    <div id="book"></div><div id="bookPer"></div></div>
 
   <div class="card" id="impCard">
     <h2>Bring entries from the main app</h2>
@@ -78,7 +80,7 @@
     <div id="after"></div>
   </div>
 
-  <div class="card"><div class="row"><h2 style="margin:0">Persons</h2><label class="mute"><input type="checkbox" id="hideZero" style="width:auto;vertical-align:middle"> hide settled</label></div><div id="subs"></div></div>
+  <div class="card"><div class="row"><div><h2 style="margin:0">Who owes what</h2><div class="mute">Tap a name to see only his rows</div></div><label class="mute"><input type="checkbox" id="hideZero" style="width:auto;vertical-align:middle"> hide settled</label></div><div id="subs"></div></div>
 
   <div class="card">
     <h2>Send to the customer</h2>
@@ -197,7 +199,13 @@ function render(){
       if(pf1&&!bfd){bfd=true;if(prev||all.some(function(q){return q.d<pf1})){h+='<tr style="background:#f7ecd2"><td style="white-space:nowrap">'+fs(pf1)+'</td><td><b>Brought forward</b></td><td></td><td></td><td class="n"><b>'+fz(prev)+'</b></td></tr>'}}
       n++;if(!r.x){sI+=r.i;sO+=r.g?0:r.o}
       h+='<tr><td style="white-space:nowrap">'+fs(r.d)+'</td><td><b>'+esc(r.n)+'</b><div class="mute">'+esc(r.s)+'</div></td><td class="n" style="color:'+(r.g?'var(--soft)':'var(--warn)')+'">'+(r.o?fz(r.o):'')+'</td><td class="n" style="color:var(--ok)">'+(r.i?fz(r.i):'')+'</td><td class="n"><b>'+fz(r.b)+'</b></td></tr>'});
-    $('book').innerHTML=all.length?'<table class="bk"><tr><th>Date</th><th>Particulars</th><th class="n">Collect</th><th class="n">Received</th><th class="n">Balance</th></tr>'+h+(n?'':'<tr><td colspan="5" class="mute">No entries in this period.</td></tr>')+'</table><div class="mute" style="margin-top:6px">Period follows the choice under a person (All / This month …).</div>':'<div class="mute">Nothing yet.</div>';
+    if(n){var lastB=0;all.forEach(function(r){if(!(pt1&&r.d>pt1))lastB=r.b});h+='<tr style="background:#eef0ea"><td></td><td><b>Balance to collect</b></td><td></td><td></td><td class="n"><b>'+fz(lastB)+'</b></td></tr>'}
+    $('bookTitle').textContent=g.name+' · ledger (all movements)';
+    var addT=0,recT=0,baseT=tot>0?tot:0;ents().forEach(function(e){if(e.t==='rec')recT+=e.amt;else if(tot>0?(e.sub===g.name||e.add):true)addT+=e.amt});
+    $('bookSum').innerHTML=all.length?'Opening <b>'+fz(baseT)+'</b> + added <b>'+fz(r2(addT))+'</b> − received <b>'+fz(r2(recT))+'</b> = still to collect <b>'+fz(r2(baseT+addT-recT))+'</b>':'';
+    function pc2(k,l){return'<button class="chip'+(per===k?' on':'')+'" data-per="'+k+'">'+l+'</button>'}
+    $('bookPer').innerHTML='<div class="chips" style="margin:8px 0 4px">'+pc2('all','All')+pc2('month','This month')+pc2('last','Last month')+pc2('30','Last 30 days')+pc2('custom','Custom')+'</div>'+(per==='custom'?'<div class="two"><div><div class="mute">From</div><input type="date" id="pfb" value="'+esc(pf)+'"></div><div><div class="mute">To</div><input type="date" id="ptb" value="'+esc(pt)+'"></div></div>':'')+'<div class="mute" style="margin-top:4px">'+esc(perLabel(rg))+'</div>';
+    $('book').innerHTML=all.length?'<table class="bk"><tr><th>Date</th><th>Particulars</th><th class="n">Collect</th><th class="n">Received</th><th class="n">Balance</th></tr>'+h+(n?'':'<tr><td colspan="5" class="mute">No entries in this period.</td></tr>')+'</table>':'<div class="mute">Nothing yet.</div>';
   })();
   var names=ps.map(function(p){return p.name});
   var typed=$('name').value.trim().toUpperCase();
@@ -252,6 +260,8 @@ $('tDue').onclick=function(){if(mode==='more')$('name').value='';mode='due';rend
 $('name').oninput=function(){this.value=this.value.toUpperCase();render()};
 $('nameChips').onclick=function(e){var n=e.target.getAttribute&&e.target.getAttribute('data-n');if(n){$('name').value=n;render();$('amt').focus()}};
 $('subs').onkeydown=function(e){if(e.target.getAttribute&&e.target.getAttribute('data-ei')!==null&&e.key==='Enter'){var b=document.querySelector('#subs [data-es]');if(b)b.click()}};
+$('bookCard').onclick=function(e){var pk=e.target.getAttribute&&e.target.getAttribute('data-per');if(pk){per=pk;savePer();render()}};
+$('bookCard').onchange=function(e){var t=e.target;if(t.id==='pfb'){pf=t.value;savePer();render()}else if(t.id==='ptb'){pt=t.value;savePer();render()}};
 $('subs').onchange=function(e){var t=e.target;if(t.id==='pf'){pf=t.value;savePer();render()}else if(t.id==='pt'){pt=t.value;savePer();render()}};
 $('subs').onclick=function(e){
   var pk=e.target.getAttribute&&e.target.getAttribute('data-per');if(pk){per=pk;savePer();render();return}
