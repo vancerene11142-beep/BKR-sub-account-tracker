@@ -37,6 +37,8 @@
   .flag{font-size:13px;padding:8px 10px;border-radius:8px;margin:8px 0}
   .flag.warn{background:var(--warnbg);color:var(--warn)}.flag.ok{background:var(--okbg);color:var(--ok)}.flag.bad{background:var(--badbg);color:var(--bad)}
   table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}td.n,th.n{text-align:right;white-space:nowrap}
+  .tag{font-size:11px;padding:1px 6px;border-radius:999px;white-space:nowrap}.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.ok{background:var(--okbg);color:var(--ok)}
+  table.bk{font-size:12px;table-layout:auto}table.bk td.n{font-size:12px}table.bk td,table.bk th{padding:5px 3px}table.bk td{vertical-align:top}table.bk th{font-size:11px;color:var(--soft)}table.bk .mute{font-size:11px}
   button.lnk{border:0;background:none;color:var(--acc);font:inherit;font-size:13px;padding:4px}
   button.lnk.d{color:var(--bad)}
 </style>
@@ -49,6 +51,10 @@
   <div class="chips" id="groups"></div>
 
   <div class="card" id="sumCard"></div>
+
+  <details class="card" id="bookCard"><summary style="font-weight:700;font-size:17px">Cash book · every movement</summary>
+    <div class="mute" style="margin-top:6px">All entries of this customer in date order, like the manual book. Balance = what is still to collect from him.</div>
+    <div id="book"></div></details>
 
   <div class="card" id="impCard">
     <h2>Bring entries from the main app</h2>
@@ -129,6 +135,8 @@ function fmt(n){return r2(n).toLocaleString('en-IN',{minimumFractionDigits:2,max
 function num(s){var n=parseFloat(String(s).replace(/,/g,''));return isNaN(n)?0:n}
 var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fd(s){var p=String(s).split('-');return p.length===3?p[2]+'-'+MON[+p[1]-1]+'-'+p[0]:s}
+function fz(x){return fmt(x).replace(/\.00$/,'')}
+function fs(s){var p=String(s).split('-');return p.length===3?p[2]+'-'+MON[+p[1]-1]+'-'+p[0].slice(2):s}
 function today(){var d=new Date();function z(n){return(n<10?'0':'')+n}return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}
 var tt;function toast(m){var t=$('msg');t.innerHTML='<div class="flag ok">'+esc(m)+'</div>';clearTimeout(tt);tt=setTimeout(function(){t.innerHTML=''},2500)}
 function grp(){return st.groups.filter(function(g){return g.id===cur})[0]||st.groups[0]}
@@ -177,6 +185,20 @@ function render(){
     if(g.ledger!=null&&g.ledger!==''&&tot>0){var df=r2(num(g.ledger)-want);c=Math.abs(df)<0.005?'<div class="flag ok">Matches the main ledger ('+fmt(want)+').</div>':'<div class="flag warn">Does not match: the tracker says '+fmt(want)+', the main ledger '+fmt(num(g.ledger))+' (difference '+fmt(df)+').</div>'}
     $('ledgerChk').innerHTML=c;
   })();
+  (function(){
+    var all=[],run=0,rg=perRange(),pf1=rg[0],pt1=rg[1],h='',bfd=false,n=0,sI=0,sO=0;
+    if(tot>0){run=tot;all.push({d:g.totalDate||'',n:'Opening balance',s:'starting balance',o:tot,i:0,b:run,x:1})}
+    ents().slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.at-b.at}).forEach(function(e){
+      var inc=e.t!=='rec'&&(tot>0?(e.sub===g.name||e.add):true),dl=e.t==='rec'?-e.amt:(inc?e.amt:0);run=r2(run+dl);
+      var lab=e.t==='due'?'To collect':e.t==='more'?'Took more':'Received';
+      all.push({d:e.date,n:e.sub+(e.note?' · '+e.note:''),s:lab+(e.t!=='rec'&&!inc?' · in opening':''),o:e.t==='rec'?0:e.amt,i:e.t==='rec'?e.amt:0,b:run,g:e.t!=='rec'&&!inc,rc:e.t==='rec'})});
+    var prev=0;
+    all.forEach(function(r){if(pf1&&r.d<pf1){prev=r.b;return}if(pt1&&r.d>pt1)return;
+      if(pf1&&!bfd){bfd=true;if(prev||all.some(function(q){return q.d<pf1})){h+='<tr style="background:#f7ecd2"><td style="white-space:nowrap">'+fs(pf1)+'</td><td><b>Brought forward</b></td><td></td><td></td><td class="n"><b>'+fz(prev)+'</b></td></tr>'}}
+      n++;if(!r.x){sI+=r.i;sO+=r.g?0:r.o}
+      h+='<tr><td style="white-space:nowrap">'+fs(r.d)+'</td><td><b>'+esc(r.n)+'</b><div class="mute">'+esc(r.s)+'</div></td><td class="n" style="color:'+(r.g?'var(--soft)':'var(--warn)')+'">'+(r.o?fz(r.o):'')+'</td><td class="n" style="color:var(--ok)">'+(r.i?fz(r.i):'')+'</td><td class="n"><b>'+fz(r.b)+'</b></td></tr>'});
+    $('book').innerHTML=all.length?'<table class="bk"><tr><th>Date</th><th>Particulars</th><th class="n">Collect</th><th class="n">Received</th><th class="n">Balance</th></tr>'+h+(n?'':'<tr><td colspan="5" class="mute">No entries in this period.</td></tr>')+'</table><div class="mute" style="margin-top:6px">Period follows the choice under a person (All / This month …).</div>':'<div class="mute">Nothing yet.</div>';
+  })();
   var names=ps.map(function(p){return p.name});
   var typed=$('name').value.trim().toUpperCase();
   var sug=names.filter(function(n){return !typed||n.indexOf(typed)>=0}).slice(0,10);
@@ -186,15 +208,16 @@ function render(){
   $('subs').innerHTML=shown.length?shown.map(function(p,ix){
     var open=openSub===p.name,run=p.own?p.base:0,h='<div class="sub"><div class="row" data-o="'+esc(p.name)+'" style="cursor:pointer"><div><b>'+esc(p.name)+'</b><div class="mute">told '+fmt(p.due)+' · received '+fmt(p.rec)+'</div></div><div class="big '+(Math.abs(p.bal)>0.004?'pos':'zero')+'" style="font-size:20px;text-align:right">'+fmt(p.bal)+(p.bal<-0.004?'<div class="mute" style="font-size:12px;font-weight:400">collected more than told</div>':'')+'</div></div>';
     if(open){
-      h+='<table><tr><th>Date</th><th>What</th><th class="n">Amount</th><th class="n">Balance</th><th></th></tr>';
+      h+='<table class="bk"><tr><th>Date</th><th>Particulars</th><th class="n">Collect</th><th class="n">Received</th><th class="n">Balance</th></tr>';
       var rg0=perRange(),pf0=rg0[0],pt0=rg0[1],bfDone=false,nShown=0;
-      function bf(v){if(pf0&&!bfDone){bfDone=true;h+='<tr style="background:#f7ecd2"><td>'+fd(pf0)+'</td><td><b>Brought forward</b></td><td class="n"></td><td class="n">'+fmt(v)+'</td><td></td></tr>'}}
-      if(p.own){if(pf0&&(g.totalDate||'')<pf0){}else{nShown++;h+='<tr><td>'+fd(g.totalDate||'')+'</td><td>Opening (own part)</td><td class="n">'+fmt(p.base)+'</td><td class="n">'+fmt(p.base)+'</td><td></td></tr>'}}
+      function bf(v){if(pf0&&!bfDone){bfDone=true;h+='<tr style="background:#f7ecd2"><td style="white-space:nowrap">'+fs(pf0)+'</td><td><b>Brought forward</b></td><td></td><td></td><td class="n"><b>'+fz(v)+'</b></td></tr>'}}
+      if(p.own){if(pf0&&(g.totalDate||'')<pf0){}else{nShown++;bfDone=true;h+='<tr><td style="white-space:nowrap">'+fs(g.totalDate||'')+'</td><td><b>Opening balance</b><div class="mute">his own part</div></td><td class="n" style="color:var(--warn)">'+fz(p.base)+'</td><td></td><td class="n"><b>'+fz(p.base)+'</b></td></tr>'}}
       p.list.forEach(function(e){run=r2(run+(e.t==='rec'?-e.amt:e.amt));
         if(pf0&&e.date<pf0)return;if(pt0&&e.date>pt0)return;
         bf(r2(run-(e.t==='rec'?-e.amt:e.amt)));nShown++;
         var ed=editId===e.id;
-        h+='<tr><td>'+fd(e.date)+'</td><td>'+(e.t==='due'?'To collect':e.t==='more'?'Took more':'Received')+(ed?'<input type="text" data-ei="'+e.id+'" value="'+esc(e.note||'')+'" placeholder="Narration" style="width:100%;margin-top:4px">':(e.note?'<div class="mute">'+esc(e.note)+'</div>':''))+(e.t==='due'&&tot>0&&!p.own?'<div class="mute">'+(e.add?'Counted as added later':'Counted in starting balance')+' · <button class="lnk" data-ad="'+e.id+'">'+(e.add?'count as starting':'count as added later')+'</button></div>':'')+'</td><td class="n" style="color:var(--'+(e.t==='rec'?'ok':'warn')+')">'+(e.t==='rec'?'−':'+')+fmt(e.amt)+'</td><td class="n">'+fmt(run)+'</td><td style="white-space:nowrap">'+(ed?'<button class="lnk" data-es="'+e.id+'">save</button><button class="lnk d" data-ec="1">cancel</button>':'<button class="lnk" data-en="'+e.id+'" aria-label="Edit narration">edit</button><button class="lnk d" data-d="'+e.id+'">'+(delId===e.id?'sure?':'✕')+'</button>')+'</td></tr>'});
+        var lab=e.t==='due'?'To collect':e.t==='more'?'Took more':'Received',tc=e.t==='rec'?'ok':'warn';
+        h+='<tr><td style="white-space:nowrap">'+fs(e.date)+'</td><td>'+(ed?'<input type="text" data-ei="'+e.id+'" value="'+esc(e.note||'')+'" placeholder="Narration" style="width:100%">':'<b>'+esc(e.note||lab)+'</b>')+(e.note?' <span class="tag '+tc+'">'+lab+'</span>':'')+(e.t==='due'&&tot>0&&!p.own?'<div class="mute">'+(e.add?'Counted as added later':'Counted in starting balance')+' · <button class="lnk" data-ad="'+e.id+'">'+(e.add?'count as starting':'count as added later')+'</button></div>':'')+'<div>'+(ed?'<button class="lnk" data-es="'+e.id+'">save</button><button class="lnk d" data-ec="1">cancel</button>':'<button class="lnk" data-en="'+e.id+'" aria-label="Edit narration">edit</button><button class="lnk d" data-d="'+e.id+'">'+(delId===e.id?'sure?':'✕')+'</button>')+'</div></td><td class="n" style="color:var(--warn)">'+(e.t==='rec'?'':fz(e.amt))+'</td><td class="n" style="color:var(--ok)">'+(e.t==='rec'?fz(e.amt):'')+'</td><td class="n"><b>'+fz(run)+'</b></td></tr>'});
       if(!nShown){bf(run);h+='<tr><td colspan="5" class="mute">No entries in this period.</td></tr>'}
       function pc(k,l){return'<button class="chip'+(per===k?' on':'')+'" data-per="'+k+'">'+l+'</button>'}
       h+='</table><div class="mute" style="margin-top:10px">Show period (this list and the picture)</div><div class="chips" style="margin:4px 0">'+pc('all','All')+pc('month','This month')+pc('last','Last month')+pc('30','Last 30 days')+pc('custom','Custom')+'</div>';
